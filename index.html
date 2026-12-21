@@ -59,6 +59,13 @@ nav button{flex:1;font-size:12px;text-align:center;justify-content:center}
 </style></head><body>
 <aside><div id="co"></div><nav id="nav"></nav><div id="st"></div></aside>
 <main id="main"></main><div id="m" hidden></div><div id="toast"></div><div id="pr"></div>
+<div id="boot" style="position:fixed;inset:0;z-index:99;background:#fff;color:#000;padding:24px;font:18px/1.6 sans-serif;overflow:auto"><b>HAI SMS</b><p>Đang mở ứng dụng… Nếu màn hình này không mất đi, trình xem file đang chặn ứng dụng. Hãy mở bằng Chrome hoặc Safari qua link GitHub Pages (https://tên-của-bạn.github.io/tên-repo/).</p></div>
+<script>addEventListener('error',e=>{if(!e.message)return;const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:100;background:#fee;color:#900;border:2px solid #c00;padding:10px;font:14px monospace';d.textContent='LỖI (chụp gửi lại): '+e.message+' — dòng '+e.lineno;document.body.appendChild(d)});
+addEventListener('unhandledrejection',e=>console.error(e.reason));
+(()=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){try{set.call(this,k,v)}catch(e){if(k=='hai_projects'||k=='hai_settings')alert('Bộ nhớ trình duyệt đã đầy: dữ liệu vừa nhập CHƯA được lưu. Hãy vào Cấu hình > Sao lưu JSON ngay, hoặc dùng bản trên web (GitHub).')}}})();
+try{localStorage.getItem('x')}catch(e){const m={};Object.defineProperty(window,'localStorage',{value:{getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]}}})}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2/firebase-app-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2/firebase-auth-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2/firebase-firestore-compat.min.js"></script>
@@ -82,9 +89,9 @@ const DEF=[{n:'Đất|Soil',notes:['Ống thành mỏng|Thin-walled tube','Ống
 {n:'Xi măng|Cement',notes:['Xi măng bao|Bagged cement','Xi măng rời|Bulk cement']},
 {n:'Khác|Other',notes:[]}];
 const DEFB={vi:'CÔNG TY TNHH TƯ VẤN KHẢO SÁT XÂY DỰNG TỔNG HỢP H.A.I',en:'HAI SURVEY & CONSTRUCTION CO., LTD',addr:'',phone:'',email:'',form:'',foot:'LAS-XD451 · ISO 9001:2015'};
-const CF=()=>D.settings.find(x=>x.id=='main')||{},B=()=>({...DEFB,...CF().co});
+const CF=()=>D.settings.find(x=>x.id=='main')||{},BR=()=>[0,1,2].map(i=>{const c=CF(),b=(c.branches||[])[i]||{};return{name:b.name||'Chi nhánh '+(i+1),co:{...DEFB,...(i?{}:c.co),...b.co},logo:b.logo||(!i&&c.logo)||HAI_LOGO}}),MB=()=>+localStorage.getItem('hai_br')||0,B=()=>BR()[MB()].co;
 const S=()=>{const s=D.settings.find(x=>x.id=='main')||{};let ty=(s.types||[]).map(t=>typeof t=='string'?(DEF.find(d=>d.n==t)||{n:t,notes:[]}):t);if(!ty.length)ty=DEF;return{co:B(),types:ty}};
-const LG=()=>({co:CF().logo||HAI_LOGO,app:APP_LOGO});
+const LG=()=>({co:BR()[MB()].logo,app:APP_LOGO});
 const ADMIN_EMAIL='haihaigeo@gmail.com'; /* điền email quản trị mặc định vào giữa hai dấu nháy */
 let SD=false,SLOGO='',AD=null,A2=null;
 let DEV=localStorage.getItem('hai_dev');if(!DEV){DEV='May-'+Math.random().toString(36).slice(2,6).toUpperCase();localStorage.setItem('hai_dev',DEV)}
@@ -92,7 +99,7 @@ const adminApp=()=>{if(A2)return;A2=firebase.initializeApp(CFG,'admin');A2.auth(
 const lockCfg=()=>{AD=null;SD=false;localStorage.removeItem('hai_admin');A2.auth().signOut().then(()=>settingsView())};
 async function unlockCfg(e){e.preventDefault();const d=collect(e.target);try{adminApp();await A2.auth().setPersistence('local');localStorage.setItem('hai_admin',d.e);AD=(await A2.auth().signInWithEmailAndPassword(d.e,d.p)).user.email;SD=false;document.activeElement.blur();settingsView()}catch(x){$('#ue').textContent=authMsg(x)}}
 const stamp=()=>{const c=CF();return c.updated?L('Cấu hình cập nhật lúc|Settings updated')+': '+new Date(c.updated).toLocaleString('vi-VN')+(c.by?' · '+esc(c.by):''):L('Đang dùng cấu hình mặc định|Using default settings')};
-const coOf=p=>{const c=p.co||B();return{...c,vi:String(c.vi||'').replace('TỔNG HƠN','TỔNG HỢP')}},logoOf=p=>p.logo||LG().co;
+const coOf=p=>{const c=p.co||BR()[0].co;return{...c,vi:String(c.vi||'').replace('TỔNG HƠN','TỔNG HỢP')}},logoOf=p=>p.logo||BR()[p.br||0].logo;
 const tot=p=>(p.items||[]).reduce((a,i)=>a+(+i.q||0),0),issue=p=>(p.items||[]).some(i=>!i.ok);
 const nowL=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
 const stag=p=>p.status==RC?`<span class="tag ok">${L(RC)}${issue(p)?' ⚠':''}</span>`:`<span class="tag w">${L(AW)}</span>`;
@@ -164,9 +171,10 @@ function loginView(err){const fp=location.protocol=='file:';
  <div class="r" style="justify-content:flex-start"><button type="button" onclick="diag()">🛠 ${L('Kiểm tra kết nối|Check connection')}</button></div>
  <p class="h">${L('Tài khoản do quản trị tạo trong Firebase Authentication.|Accounts are created by an admin in Firebase Authentication.')}</p></div>`;
  $('#lf').onsubmit=async e=>{e.preventDefault();const d=collect(e.target);$('#le').textContent='';try{await firebase.auth().signInWithEmailAndPassword(d.e,d.p)}catch(x){$('#le').textContent=authMsg(x)}};renderChrome()}
-function goLocal(){local=true;user={email:'offline'};start()}
-try{firebase.initializeApp(CFG);fs=firebase.firestore();try{fs.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(e){}fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
- firebase.auth().onAuthStateChanged(u=>{if(local)return;seen=null;if(u){user={email:u.email||DEV};start()}else{user=null;stopAll();COLS.forEach(c=>D[c]=[]);firebase.auth().signInAnonymously().catch(e=>loginView(L('Chưa bật đăng nhập ẩn danh (Anonymous) trong Firebase.|Anonymous sign-in is not enabled in Firebase.')+' '+e.code))}})}
+function goLocal(){try{const a=JSON.parse(localStorage.getItem('hai_projects')||'[]');let n=0;a.forEach(p=>{if(p.logo&&p.logo==HAI_LOGO){p.logo='';n++}});if(n)localStorage.setItem('hai_projects',JSON.stringify(a))}catch(e){}local=true;user={email:'offline'};start()}
+if(location.protocol=='file:')setTimeout(goLocal);else try{$('#main').innerHTML='<div class="card">Đang kết nối… / Connecting…</div>';
+ setTimeout(()=>{if(!user&&!$('#lf'))loginView('Kết nối quá lâu. Kiểm tra mạng rồi tải lại trang, hoặc dùng offline.')},8000);firebase.initializeApp(CFG);fs=firebase.firestore();try{fs.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(e){}fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+ firebase.auth().onAuthStateChanged(u=>{if(local)return;seen=null;if(u){user={email:u.email||DEV};start()}else{user=null;stopAll();COLS.forEach(c=>D[c]=[]);firebase.auth().signInAnonymously().catch(e=>loginView((e.code=='auth/network-request-failed'?L('Không kết nối được Firebase. Hãy mở app qua link https và kiểm tra mạng.|Cannot reach Firebase. Open the app from its https link and check the network.'):L('Chưa bật đăng nhập ẩn danh (Anonymous) trong Firebase.|Anonymous sign-in is not enabled in Firebase.'))+' '+e.code))}})}
 catch(e){loginView(typeof firebase=='undefined'?'Không tải được thư viện Firebase (kiểm tra mạng).':authMsg(e))}
 
 /* ---- giao diện / UI ---- */
@@ -188,7 +196,7 @@ function dash(){const P=D.projects,aw=P.filter(p=>p.status==AW),cnt=(p,t)=>(p.it
  ${aw.length?`<div class="card" style="max-width:none;margin-bottom:14px;border-left:4px solid var(--w)"><b>🔔 ${L('Việc cần làm: mẫu đang chờ phòng thí nghiệm nhận|To do: samples awaiting the lab')}</b>${aw.map(p=>`<div class="td"><span>${link(p)} · ${tot(p)} ${L('mẫu|samples')} · ${L('Vận chuyển|Carrier')}: ${esc(p.carrier)} · ${L('Người nhận|Receiver')}: ${esc(p.receiver)} · ${esc(p.sent)}</span><button class="p" onclick="confirmP('${p.id}')">${L('Xác nhận nhận mẫu|Confirm receipt')}</button></div>`).join('')}</div>`:''}
  <div class="w"><table><thead><tr><th>${L('Dự án|Project')}</th><th>${L('Nguồn|Source')}</th>${types.map(t=>`<th>${L(t)}</th>`).join('')}<th>${L('Tổng|Total')}</th><th>${L('Trạng thái|Status')}</th></tr></thead><tbody>${P.map(p=>`<tr><td>${link(p)}</td><td>${L(SRC[p.src])}</td>${types.map(t=>`<td>${cnt(p,t)||'–'}</td>`).join('')}<td><b>${tot(p)}</b></td><td>${stag(p)}</td></tr>`).join('')||`<tr><td colspan="9">${L('Chưa có dự án. Vào “Dự án & giao nhận mẫu” để thêm.|No projects yet. Add one under “Projects & handover”.')}</td></tr>`}</tbody>
  <tfoot><tr><td colspan="2"><b>${L('Tổng cộng|Grand total')}</b></td>${types.map(t=>`<td><b>${P.reduce((a,p)=>a+cnt(p,t),0)}</b></td>`).join('')}<td><b>${P.reduce((a,p)=>a+tot(p),0)}</b></td><td></td></tr></tfoot></table></div>`}
-function rows(){return D.projects.filter(p=>!q||JSON.stringify(p).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>(b.sentTs||0)-(a.sentTs||0)).map(p=>`<tr><td>${esc(p.code)}</td><td>${link(p)}</td><td>${esc(coOf(p).vi)}</td><td>${L(SRC[p.src])}</td><td>${esc(p.sent)}</td><td>${tot(p)}</td><td>${esc(p.carrier)}</td><td>${esc(p.receiver)}</td><td>${stag(p)}</td><td class="a">${p.status==AW?`<button class="p" onclick="confirmP('${p.id}')">${L('Xác nhận nhận|Confirm')}</button>`:''}<button onclick="printP('${p.id}')">🖨 ${L('In|Print')}</button><button onclick="editP('${p.id}')">${L('Sửa|Edit')}</button><button onclick="rm('${p.id}')">${L('Xóa|Delete')}</button></td></tr>`).join('')||`<tr><td colspan="10">${L('Chưa có dữ liệu.|No data yet.')}</td></tr>`}
+function rows(){return D.projects.filter(p=>!q||JSON.stringify(p).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>(b.sentTs||0)-(a.sentTs||0)).map(p=>`<tr><td>${esc(p.code)}</td><td>${link(p)}</td><td>${esc(coOf(p).vi)}</td><td>${L(SRC[p.src])}</td><td>${esc(p.sent)}</td><td>${tot(p)}</td><td>${esc(p.carrier)}</td><td>${esc(p.receiver)}</td><td>${stag(p)}</td><td class="a">${p.status==AW?`<button class="p" onclick="confirmP('${p.id}')">${L('Xác nhận nhận|Confirm')}</button>`:''}<button onclick="printP('${p.id}')">📤 ${L('In|Print')}</button><button onclick="editP('${p.id}')">${L('Sửa|Edit')}</button><button onclick="rm('${p.id}')">${L('Xóa|Delete')}</button></td></tr>`).join('')||`<tr><td colspan="10">${L('Chưa có dữ liệu.|No data yet.')}</td></tr>`}
 function projView(){$('#main').innerHTML=`<h2>${L('Dự án & giao nhận mẫu|Projects & sample handover')}</h2><div class="tb"><input placeholder="${L('Tìm kiếm...|Search...')}" value="${esc(q)}" oninput="q=this.value;$('#tb').innerHTML=rows()"><button class="p" onclick="projForm()">+ ${L('Thêm dự án & gửi mẫu|New project & send samples')}</button><button onclick="csv()">CSV</button></div>
  <div class="w"><table><thead><tr>${['Mã|Code','Dự án|Project','Đơn vị|Entity','Nguồn|Source','Ngày gửi|Sent','Tổng mẫu|Samples','Người vận chuyển|Carrier','Người nhận|Receiver','Trạng thái|Status',''].map(h=>`<th>${L(h)}</th>`).join('')}</tr></thead><tbody id="tb">${rows()}</tbody></table></div>`}
 const rm=id=>{if(confirm(L('Xóa dự án này?|Delete this project?')))del('projects',id)};
@@ -199,11 +207,12 @@ const nopts=(t,sel,oth)=>`<option value="">${L('— Chọn ghi chú mẫu —|�
 function fillNotes(r){const ns=r.querySelector('.ns'),cur=ns.value;ns.innerHTML=nopts(r.querySelector('.ty').value,cur,cur=='__o');r.querySelector('.no').style.display=ns.value=='__o'?'block':'none'}
 const row=i=>{const t0=i.t||S().types[0].n,oth=!!i.n&&!tnotes(t0).includes(i.n);return `<div class="it" data-ok="${i.ok?1:0}" data-ln="${esc(i.ln)}"><select class="ty" onchange="fillNotes(this.parentNode)">${S().types.map(t=>`<option value="${esc(t.n)}"${t.n==t0?' selected':''}>${esc(L(t.n))}</option>`).join('')}</select><select class="ns" onchange="this.parentNode.querySelector('.no').style.display=this.value=='__o'?'block':'none'">${nopts(t0,i.n,oth)}</select><input class="qy" type="number" min="0" step="any" placeholder="${L('SL mẫu|Qty')}" value="${esc(i.q)}"><button type="button" onclick="this.parentNode.remove()">×</button><input class="no" style="display:${oth?'block':'none'}" placeholder="${L('Nhập ghi chú mẫu|Type the sample note')}" value="${oth?esc(i.n):''}"><input class="tn" placeholder="${L('Ghi chú thí nghiệm yêu cầu|Required tests')}" value="${esc(i.tn)}"></div>`};
 let PLOGO='';
-function projForm(p={}){PLOGO=p.logo||LG().co;const co=coOf(p);
+function projForm(p={}){PLOGO=p.id?logoOf(p):LG().co;const co=p.id?coOf(p):B(),br=p.id?p.br||0:MB();
  modal(`<h3>${L(p.id?'Sửa dự án|Edit project':'Dự án mới & gửi mẫu|New project & send samples')}</h3>${p.status==RC?`<div class="h" style="color:var(--w)">${L('Dự án đã nhận mẫu: sửa thông tin sẽ không gửi lại thông báo, kết quả kiểm tra của phòng TN được giữ nguyên.|Samples already received: edits do not re-notify and the lab check results are kept.')}</div>`:''}<form id="f">
  <div class="h" style="margin-bottom:8px">🔄 ${stamp()}</div>
  <label>${L('Tên dự án|Project name')}<input name="name" required value="${esc(p.name)}"></label>
  <div class="g2"><label>${L('Mã dự án (để trống = tự tạo)|Project code (blank = auto)')}<input name="code" value="${esc(p.code)}"></label><label>${L('Nguồn dự án|Project source')}<select name="src">${Object.entries(SRC).map(([k,v])=>`<option value="${k}"${(p.src||'int')==k?' selected':''}>${L(v)}</option>`).join('')}</select></label></div>
+ <label>🏢 ${L('Chi nhánh (máy này sẽ nhớ)|Branch (remembered on this device)')}<select name="br" onchange="setBr(this.value)">${BR().map((b,i)=>`<option value="${i}"${i==br?' selected':''}>${esc(b.name)}</option>`).join('')}</select></label>
  <details style="margin:4px 0 10px"><summary style="cursor:pointer"><b>🏢 ${L('Thông tin công ty & logo của dự án này|Company info & logo for this project')}</b></summary>
  <div class="h" style="margin:6px 0">${L('Mặc định là thông tin công ty H.A.I; sửa theo văn phòng phụ trách dự án (hiện trên biên bản in).|Defaults to H.A.I company details; edit for the office in charge of this project (shown on the printed record).')}</div>
  <div class="g2"><label>${L('Tên công ty (VI)|Company (VI)')}<input name="co_vi" value="${esc(co.vi)}"></label><label>${L('Tên công ty (EN)|Company (EN)')}<input name="co_en" value="${esc(co.en)}"></label>
@@ -223,7 +232,7 @@ function projForm(p={}){PLOGO=p.logo||LG().co;const co=coOf(p);
   if(!items.length)return toast(L('Nhập ít nhất 1 loại mẫu có số lượng > 0.|Enter at least one sample type with quantity > 0.'));
   if(items.some(i=>i.ns=='__o'&&!i.n))return toast(L('Mục “Khác” cần nhập ghi chú.|“Other” needs a note.'));
   items.forEach(i=>{if(i.ns!='__o')i.n=i.ns;delete i.ns});
-  const o={...p,name:d.name.trim(),src:d.src,items,carrier:d.carrier.trim(),cphone:d.cphone.trim(),receiver:d.receiver.trim(),sent:d.sent,note:d.note.trim(),co:{vi:d.co_vi.trim()||B().vi,en:d.co_en.trim(),addr:d.co_addr.trim(),phone:d.co_phone.trim(),email:d.co_email.trim(),form:d.co_form.trim(),foot:d.co_foot.trim()},logo:PLOGO,...(rc?{edited:nowL()}:{status:AW,sentTs:Date.now(),sentBy:user.email})};
+  const o={...p,br:+d.br,name:d.name.trim(),src:d.src,items,carrier:d.carrier.trim(),cphone:d.cphone.trim(),receiver:d.receiver.trim(),sent:d.sent,note:d.note.trim(),co:{vi:d.co_vi.trim()||B().vi,en:d.co_en.trim(),addr:d.co_addr.trim(),phone:d.co_phone.trim(),email:d.co_email.trim(),form:d.co_form.trim(),foot:d.co_foot.trim()},logo:PLOGO==BR()[+d.br].logo?'':PLOGO,...(rc?{edited:nowL()}:{status:AW,sentTs:Date.now(),sentBy:user.email})};
   o.code=d.code.trim()||p.code||nextNo(D.projects,'code',`DA-${new Date().getFullYear()}-`);
   await save('projects',o,rc?'Đã cập nhật dự án.|Project updated.':'Đã gửi hệ thống, phòng thí nghiệm sẽ nhận được thông báo.|Sent to the system; the lab will be notified.');closeM();view='projects';render()}}
 const editP=id=>projForm(D.projects.find(x=>x.id==id));
@@ -245,12 +254,20 @@ function slip(p){const c=coOf(p),g={co:logoOf(p)},x=p.src=='ext',rc=p.status==RC
  <p class="cf">${PL('Các bên đã đối chiếu số lượng, chủng loại và tình trạng mẫu như trên và thống nhất bàn giao.|The parties have checked the quantity, type and condition of the samples above and agree to the handover.')}</p>
  <table class="sg"><tr>${sg.map(([t,n])=>`<td><b>${PL(t)}</b><br><i>${PL('(Ký, ghi rõ họ tên)|(Sign and print name)')}</i><div class="sp"></div><div class="nm">${n?`<b>${esc(n)}</b>`:''}</div><div class="dt">${PL('Ngày|Date')}: ....../....../........</div></td>`).join('')}</tr></table>
  <div class="ft">${esc(c.vi)}${c.foot?' · '+esc(c.foot):''}</div></div>`}
-function printP(id){const p=D.projects.find(o=>o.id==id),t=document.title;$('#pr').innerHTML=slip(p);document.title=p.code+' - Bien ban giao nhan mau';
- addEventListener('afterprint',()=>{document.title=t;$('#pr').innerHTML=''},{once:true});setTimeout(()=>print(),150)}
+let OUT=[];
+async function printP(id){const p=D.projects.find(o=>o.id==id);if(!window.html2canvas||!window.jspdf)return toast(L('Chưa tải được thư viện xuất file, hãy kiểm tra mạng.|Export library not loaded, check your network.'));
+ toast(L('Đang tạo file…|Creating files…'));const d=document.createElement('div');d.style.cssText='position:fixed;left:-9999px;top:0;width:794px;padding:40px 50px;background:#fff';d.innerHTML=slip(p);document.body.appendChild(d);
+ try{await Promise.all([...d.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));const c=await html2canvas(d,{scale:2,backgroundColor:'#fff'}),png=await new Promise(r=>c.toBlob(r,'image/png'));
+  const pdf=new jspdf.jsPDF('p','mm','a4');let w=210,h=c.height*210/c.width;if(h>297&&h<=340){w=210*297/h;h=297}const img=c.toDataURL('image/jpeg',.92);
+  for(let y=0;y<h-1;y+=297){if(y)pdf.addPage();pdf.addImage(img,'JPEG',(210-w)/2,-y,w,h)}
+  const n=String(p.code).replace(/[^\w-]+/g,'_');OUT.forEach(o=>URL.revokeObjectURL(o.url));OUT=[new File([png],n+'.png',{type:'image/png'}),new File([pdf.output('blob')],n+'.pdf',{type:'application/pdf'})].map(f=>({f,url:URL.createObjectURL(f)}));
+  modal(`<h3>${L('Xuất biên bản|Export record')}</h3><img src="${OUT[0].url}" alt="" style="width:100%;border:1px solid #ccc">${OUT.map((o,i)=>`<div class="r" style="justify-content:flex-start">${navigator.canShare&&navigator.canShare({files:[o.f]})?`<button class="p" onclick="shareF(${i})">📤 ${L('Gửi|Share')} ${i?'PDF':L('ảnh|image')}</button>`:''}<a href="${o.url}" download="${o.f.name}"><button type="button">⬇ ${L('Tải|Download')} ${i?'PDF':L('ảnh|image')}</button></a></div>`).join('')}<div class="r"><button onclick="closeM()">${L('Đóng|Close')}</button></div>`)}
+ catch(e){toast(L('Không tạo được file: |Could not create file: ')+e.message,8000)}finally{d.remove()}}
+function shareF(i){navigator.share({files:[OUT[i].f]}).catch(()=>{})}
 function viewP(id){const p=D.projects.find(o=>o.id==id),x=p.src=='ext';
  modal(`<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><span class="cl2" style="margin:0;padding:3px"><img style="max-height:42px" src="${logoOf(p)}" alt=""></span><b>${esc(coOf(p).vi)}</b></div><h3>${esc(p.name)}</h3><div class="h">${esc(p.code)} · ${L(SRC[p.src])} · ${stag(p)}</div><div class="g2"><div>${L('Ngày gửi|Sent')}: <b>${esc(p.sent)}</b></div><div>${L('Tổng mẫu|Total')}: <b>${tot(p)}</b></div><div>${L('Người vận chuyển|Carrier')}: <b>${esc(p.carrier)} ${esc(p.cphone)}</b></div><div>${L('Người nhận|Receiver')}: <b>${esc(p.receiver)}</b></div></div>
  <div class="w" style="margin:10px 0"><table style="min-width:0"><tr><th>${L('Loại mẫu|Type')}</th><th>${L('Ghi chú|Note')}</th><th>${L('SL|Qty')}</th>${x?`<th>${L('Thí nghiệm|Tests')}</th>`:''}<th>${L('Phòng TN|Lab')}</th></tr>${p.items.map(i=>`<tr><td>${L(i.t)}</td><td>${esc(L(i.n))}</td><td>${i.q}</td>${x?`<td>${esc(i.tn)}</td>`:''}<td>${p.status==RC?(i.ok?'✔ OK ':'⚠ ')+esc(i.ln):'—'}</td></tr>`).join('')}</table></div>
- ${p.note?`<p>${esc(p.note)}</p>`:''}${p.status==RC?`<div class="h">${L('Nhận lúc|Received at')} ${esc(p.receivedAt)} · ${esc(p.receivedBy)}${p.labNote?' · '+esc(p.labNote):''}</div>`:''}<div class="r"><button onclick="closeM()">${L('Đóng|Close')}</button><button onclick="printP('${p.id}')">🖨 ${L('In biên bản|Print record')}</button><button class="p" onclick="closeM();editP('${p.id}')">${L('Sửa|Edit')}</button></div>`,1)}
+ ${p.note?`<p>${esc(p.note)}</p>`:''}${p.status==RC?`<div class="h">${L('Nhận lúc|Received at')} ${esc(p.receivedAt)} · ${esc(p.receivedBy)}${p.labNote?' · '+esc(p.labNote):''}</div>`:''}<div class="r"><button onclick="closeM()">${L('Đóng|Close')}</button><button onclick="printP('${p.id}')">📤 ${L('Xuất PDF / ảnh|Export PDF / image')}</button><button class="p" onclick="closeM();editP('${p.id}')">${L('Sửa|Edit')}</button></div>`,1)}
 function confirmP(id){const p=D.projects.find(o=>o.id==id),x=p.src=='ext';
  modal(`<h3>${L('Phòng thí nghiệm kiểm tra & nhận mẫu|Lab check & receipt')}</h3><div class="h">${esc(p.name)} · ${tot(p)} ${L('mẫu|samples')} · ${L('Vận chuyển|Carrier')}: ${esc(p.carrier)} ${esc(p.cphone)} · ${L('Ngày gửi|Sent')}: ${esc(p.sent)}</div><div class="h">${L('Đối chiếu mẫu thực tế: tích OK, hoặc ghi chú nếu có vấn đề.|Check the physical samples: tick OK, or write a note if there is a problem.')}</div>
  <div class="w"><table style="min-width:0"><tr><th>OK</th><th>${L('Loại mẫu|Type')}</th><th>${L('Ghi chú|Note')}</th><th>${L('SL|Qty')}</th>${x?`<th>${L('Thí nghiệm|Tests')}</th>`:''}<th>${L('Ghi chú phòng TN|Lab note')}</th></tr>${p.items.map(i=>`<tr><td><input type="checkbox" class="cb" style="width:auto" ${i.ok?'checked':''}></td><td>${L(i.t)}</td><td>${esc(L(i.n))}</td><td>${i.q}</td>${x?`<td>${esc(i.tn)}</td>`:''}<td><input class="ln" style="min-width:150px" value="${esc(i.ln)}"></td></tr>`).join('')}</table></div>
@@ -289,26 +306,29 @@ async function readLogo(f,max){const h=new Uint8Array(await f.slice(0,400).array
   return u}
 const bad=e=>toast(e&&e.fmt?L(`Không đọc được định dạng ${e.fmt}. Hãy lưu logo thành PNG hoặc JPG rồi chọn lại.|Format ${e.fmt} is not supported. Save the logo as PNG or JPG and try again.`):L('Không đọc được ảnh (file có thể bị hỏng). Hãy lưu lại thành PNG hoặc JPG.|Cannot read the image (file may be damaged). Save it again as PNG or JPG.'),9000);
 const pickPLogo=inp=>{const f=inp.files[0];inp.value='';if(f)readLogo(f,480).then(u=>{PLOGO=u;$('#plg').src=u;toast(L('Đã chọn logo, bấm Lưu để áp dụng cho dự án.|Logo selected, press Save to apply it to the project.'))},bad)};
-function resetPCo(){const b=B(),f=$('#f');PLOGO=LG().co;$('#plg').src=PLOGO;['vi','en','addr','phone','email','form','foot'].forEach(k=>f.elements['co_'+k].value=b[k]||'')}
+function resetPCo(){const f=$('#f'),b=BR()[+f.elements.br.value];PLOGO=b.logo;$('#plg').src=PLOGO;['vi','en','addr','phone','email','form','foot'].forEach(k=>f.elements['co_'+k].value=b.co[k]||'')}
+function setBr(i){localStorage.setItem('hai_br',i);resetPCo()}
 const CK=[['vi','Tên công ty (VI)|Company (VI)'],['en','Tên công ty (EN)|Company (EN)'],['addr','Địa chỉ|Address'],['phone','Điện thoại|Phone'],['email','Email|Email'],['form','Mã biểu mẫu|Form code'],['foot','Dòng chân trang|Footer line']];
-const pickSLogo=i=>{const f=i.files[0];i.value='';if(f)readLogo(f,480).then(u=>{SLOGO=u;SD=true;$('#slg').src=u},bad)};
+const pickSLogo=(i,n)=>{const f=i.files[0];i.value='';if(f)readLogo(f,480).then(u=>{SLOGO[n]=u;SD=true;$('#slg'+n).src=u},bad)};
 function reloadCfg(){SD=false;document.activeElement.blur();settingsView();toast(L('Đã tải lại cấu hình mới nhất đang có.|Loaded the latest available settings.'))}
-function settingsView(){const s=S(),nl=localCount();SLOGO=LG().co;if(!local&&localStorage.getItem('hai_admin'))adminApp();
+function settingsView(){const s=S(),nl=localCount();SLOGO=BR().map(b=>b.logo);if(!local&&localStorage.getItem('hai_admin'))adminApp();
  if(!AD&&!local){$('#main').innerHTML=`<h2>${L('Cấu hình|Settings')}</h2><div class="card"><div class="h">🔄 ${stamp()}</div><b>🔒 ${L('Nhập email và mật khẩu đồng bộ để chỉnh sửa|Enter the sync email and password to edit')}</b><form id="sf" onsubmit="unlockCfg(event)"><label>Email<input name="e" type="email" autocomplete="username" value="${esc(localStorage.getItem('hai_admin')||ADMIN_EMAIL)}" required></label><label>${L('Mật khẩu|Password')}<input name="p" type="password" autocomplete="current-password" required></label><div id="ue" style="color:var(--p)"></div><button class="p">${L('Mở khóa|Unlock')}</button></form></div>`;return}
  $('#main').innerHTML=`<h2>${L('Cấu hình|Settings')}</h2>
  <div class="card" style="margin-bottom:12px"><b>${L('Kết nối Firebase|Firebase connection')}</b><div class="h" style="margin-top:6px">Project: giao-nhan-mau · ${esc(location.protocol=='file:'?'file://':location.origin)}</div><div class="r" style="justify-content:flex-start"><button type="button" onclick="diag()">🛠 ${L('Kiểm tra kết nối|Check connection')}</button>${fs&&!local&&nl?`<button type="button" onclick="pushLocal()">${L('Đẩy dữ liệu offline lên Firebase|Upload offline data')} (${nl})</button>`:''}</div></div>
  <div class="card"><b>${L('Dùng chung mọi văn phòng (đồng bộ)|Shared by all offices (synced)')}</b><form id="sf" oninput="SD=true" onclick="if(event.target.closest('button[type=button]'))SD=true">
  <div class="h" style="margin:6px 0">🔄 ${stamp()}</div>${AD?`<div class="h">🔓 ${esc(AD)} <button type="button" onclick="lockCfg()">${L('Khóa lại|Lock')}</button></div>`:''}
- <details open><summary><b>🏢 ${L('Công ty & logo mặc định cho dự án mới|Default company & logo for new projects')}</b></summary>
- <div class="g2">${CK.map(k=>`<label>${L(k[1])}<input name="s_${k[0]}" value="${esc(s.co[k[0]])}"></label>`).join('')}</div>
- <img id="slg" src="${SLOGO}" alt="" style="max-width:160px;max-height:80px;background:#fff;display:block"><input type="file" accept="image/*" onchange="pickSLogo(this)"></details>
+ ${BR().map((b,i)=>`<details${i==MB()?' open':''}><summary><b>🏢 ${esc(b.name)}</b></summary>
+ <label>${L('Tên chi nhánh|Branch name')}<input name="b${i}_name" value="${esc(b.name)}"></label><div class="g2">${CK.map(k=>`<label>${L(k[1])}<input name="b${i}_${k[0]}" value="${esc(b.co[k[0]])}"></label>`).join('')}</div>
+ <img id="slg${i}" src="${b.logo}" alt="" style="max-width:160px;max-height:80px;background:#fff;display:block"><input type="file" accept="image/*" onchange="pickSLogo(this,${i})"></details>`).join('')}
  <div class="h" style="margin:6px 0">${L('Mỗi loại mẫu có danh sách ghi chú riêng; khi chọn loại mẫu trong dự án, ô ghi chú chỉ hiện các gợi ý của loại đó (luôn có thêm mục “Khác”).|Each type has its own note list; choosing a type in a project shows only that type’s notes (plus “Other”).')}</div>
  <div id="tys">${s.types.map(trow).join('')}</div><div class="r" style="justify-content:flex-start"><button type="button" onclick="$('#tys').insertAdjacentHTML('beforeend',trow({n:'',notes:[]}))">+ ${L('Thêm loại mẫu|Add type')}</button><button type="button" onclick="$('#tys').innerHTML=DEF.map(trow).join('')">${L('Khôi phục danh mục mặc định|Restore defaults')}</button></div>
  <div class="r"><button type="button" onclick="backup()">${L('Sao lưu JSON|Backup JSON')}</button><button type="button" onclick="reloadCfg()">${L('Tải lại|Reload')}</button><button class="p">${L('Lưu & đồng bộ|Save & sync')}</button></div></form></div>`;
  $('#sf').onsubmit=async e=>{e.preventDefault();const types=[...document.querySelectorAll('#tys .tr')].map(r=>{const v=r.querySelector('.tv').value.trim(),en=r.querySelector('.te').value.trim();return{n:v?(en?v+'|'+en:v):'',notes:r.querySelector('.tn2').value.split('\n').map(x=>x.trim()).filter(Boolean)}}).filter(t=>t.n);
   if(!types.length)return toast(L('Cần ít nhất 1 loại mẫu.|At least one sample type is required.'));
-  const co=Object.fromEntries(CK.map(k=>[k[0],$('#sf').elements['s_'+k[0]].value.trim()]));
-  SD=false;document.activeElement.blur();const o={...CF(),id:'main',types,co,logo:SLOGO==HAI_LOGO?'':SLOGO,by:AD||user.email,updated:Date.now()};
+  const v=n=>$('#sf').elements[n].value.trim(),branches=[0,1,2].map(i=>({name:v(`b${i}_name`),co:Object.fromEntries(CK.map(k=>[k[0],v(`b${i}_${k[0]}`)])),logo:SLOGO[i]==HAI_LOGO?'':SLOGO[i]}));
+  const o={...CF(),id:'main',types,branches,co:{},logo:'',by:AD||user.email,updated:Date.now()};
+  if(JSON.stringify(o).length>900000)return toast(L('Logo quá nặng, hãy chọn ảnh nhỏ hơn.|Logos are too large, choose smaller images.'));
+  SD=false;document.activeElement.blur();
   if(local)return save('settings',o,'Đã lưu cấu hình.|Settings saved.');
   try{await A2.firestore().collection('settings').doc('main').set(JSON.parse(JSON.stringify(o)));toast(L('Đã đồng bộ cấu hình.|Settings synced.'))}catch(x){SD=true;toast(x.code=='permission-denied'?L('Email này chưa được phép sửa cấu hình (xem firestore.rules).|This email may not edit settings (see firestore.rules).'):x.message,9000)}}}
 function pushLocal(){let n=0;COLS.forEach(c=>JSON.parse(localStorage.getItem('hai_'+c)||'[]').forEach(o=>{if(!D[c].some(x=>x.id==o.id)){n++;fs.collection(c).doc(o.id).set(o).then(()=>ack()).catch(syErr)}}));toast(n?L(`Đang đẩy ${n} bản ghi offline lên Firebase...|Uploading ${n} offline record(s)...`):L('Không có dữ liệu offline cần đẩy.|No offline data to upload.'))}
@@ -322,4 +342,5 @@ async function diag(){const out=[],show=()=>modal(`<h3>🛠 ${L('Kiểm tra kế
  try{await to(ref.set({t:t0}),8000);out.pop();add(true,`Firestore: ghi OK (${Date.now()-t0} ms)`);const sn=await to(ref.get({source:'server'}),8000);add(sn.exists,'Firestore: đọc lại từ máy chủ OK');await to(ref.delete(),8000);add(true,L('Mọi thứ hoạt động: đồng bộ sẽ báo màu xanh.|All good: sync will turn green.'))}
  catch(e){out.pop();add(false,'Firestore: '+esc(e.code||e.message),hint(e)||esc(e.message||''))}}
 renderChrome();
-</script></body></html>
+</script><script>if(document.querySelector('#st')&&typeof render=='function')document.getElementById('boot').remove()</script>
+</body></html>
