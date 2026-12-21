@@ -85,7 +85,12 @@ const DEFB={vi:'CÔNG TY TNHH TƯ VẤN KHẢO SÁT XÂY DỰNG TỔNG HỢP H.A
 const CF=()=>D.settings.find(x=>x.id=='main')||{},B=()=>({...DEFB,...CF().co});
 const S=()=>{const s=D.settings.find(x=>x.id=='main')||{};let ty=(s.types||[]).map(t=>typeof t=='string'?(DEF.find(d=>d.n==t)||{n:t,notes:[]}):t);if(!ty.length)ty=DEF;return{co:B(),types:ty}};
 const LG=()=>({co:CF().logo||HAI_LOGO,app:APP_LOGO});
-let SD=false,SLOGO='';
+const ADMIN_EMAIL='haihaigeo@gmail.com'; /* điền email quản trị mặc định vào giữa hai dấu nháy */
+let SD=false,SLOGO='',AD=null,A2=null;
+let DEV=localStorage.getItem('hai_dev');if(!DEV){DEV='May-'+Math.random().toString(36).slice(2,6).toUpperCase();localStorage.setItem('hai_dev',DEV)}
+const adminApp=()=>{if(A2)return;A2=firebase.initializeApp(CFG,'admin');A2.auth().onAuthStateChanged(u=>{AD=u?u.email:null;if(view=='settings'&&!SD){document.activeElement.blur();settingsView()}})};
+const lockCfg=()=>{AD=null;SD=false;localStorage.removeItem('hai_admin');A2.auth().signOut().then(()=>settingsView())};
+async function unlockCfg(e){e.preventDefault();const d=collect(e.target);try{adminApp();await A2.auth().setPersistence('local');localStorage.setItem('hai_admin',d.e);AD=(await A2.auth().signInWithEmailAndPassword(d.e,d.p)).user.email;SD=false;document.activeElement.blur();settingsView()}catch(x){$('#ue').textContent=authMsg(x)}}
 const stamp=()=>{const c=CF();return c.updated?L('Cấu hình cập nhật lúc|Settings updated')+': '+new Date(c.updated).toLocaleString('vi-VN')+(c.by?' · '+esc(c.by):''):L('Đang dùng cấu hình mặc định|Using default settings')};
 const coOf=p=>{const c=p.co||B();return{...c,vi:String(c.vi||'').replace('TỔNG HƠN','TỔNG HỢP')}},logoOf=p=>p.logo||LG().co;
 const tot=p=>(p.items||[]).reduce((a,i)=>a+(+i.q||0),0),issue=p=>(p.items||[]).some(i=>!i.ok);
@@ -138,9 +143,9 @@ function togSnd(){snd=!snd;localStorage.setItem('hai_snd',snd?'1':'0');beep();re
 function togAwake(){awake=!awake;localStorage.setItem('hai_awake',awake?'1':'0');if(awake)lockScreen();else if(WL)WL.release();renderChrome()}
 function phoneBtns(){const ok=window.Notification&&Notification.permission=='granted';
  return `<button onclick="askNotify()">${ok?'✅':'🔔'} ${L(ok?'Thử thông báo|Test notification':'Bật thông báo|Enable notifications')}</button><button onclick="togSnd()">${snd?'🔊':'🔇'} ${L(snd?'Chuông: bật|Sound: on':'Chuông: tắt|Sound: off')}</button>`+('wakeLock' in navigator?`<button onclick="togAwake()">${awake?'☀️':'🌙'} ${L(awake?'Giữ sáng: bật|Keep awake: on':'Giữ sáng: tắt|Keep awake: off')}</button>`:'')}
-function alerts(){const me=user.email,key='hai_seen:'+me,fresh=[];if(!seen)seen=new Set(JSON.parse(localStorage.getItem(key)||'[]'));
+function alerts(){const me=user.email,key='hai_seen:'+me,fresh=[];const first=!seen&&localStorage.getItem(key)===null;if(!seen)seen=new Set(JSON.parse(localStorage.getItem(key)||'[]'));
  D.projects.forEach(p=>{const k=p.status==AW?'a:'+p.id+':'+p.sentTs:p.status==RC?'r:'+p.id+':'+p.receivedAt:'';if(!k||seen.has(k))return;seen.add(k);
-  if(p.status==AW&&p.sentBy!=me||p.status==RC&&p.sentBy==me&&p.recvBy!=me)fresh.push(p)});
+  if(!first)fresh.push(p)});
  localStorage.setItem(key,JSON.stringify([...seen].slice(-500)));if(!fresh.length)return;
  const msg=fresh.map(p=>p.status==AW?L('🔔 Có mẫu mới cần nhận|🔔 New samples to receive')+': '+p.name+' ('+tot(p)+') · '+L('Người nhận|Receiver')+': '+p.receiver:L('✔ Phòng TN đã nhận mẫu|✔ Lab received samples')+': '+p.name).join('\n');
  toast(msg,12000);beep();notify(msg)}
@@ -161,7 +166,7 @@ function loginView(err){const fp=location.protocol=='file:';
  $('#lf').onsubmit=async e=>{e.preventDefault();const d=collect(e.target);$('#le').textContent='';try{await firebase.auth().signInWithEmailAndPassword(d.e,d.p)}catch(x){$('#le').textContent=authMsg(x)}};renderChrome()}
 function goLocal(){local=true;user={email:'offline'};start()}
 try{firebase.initializeApp(CFG);fs=firebase.firestore();try{fs.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(e){}fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
- firebase.auth().onAuthStateChanged(u=>{if(local)return;seen=null;if(u){user=u;start()}else{user=null;stopAll();COLS.forEach(c=>D[c]=[]);loginView()}})}
+ firebase.auth().onAuthStateChanged(u=>{if(local)return;seen=null;if(u){user={email:u.email||DEV};start()}else{user=null;stopAll();COLS.forEach(c=>D[c]=[]);firebase.auth().signInAnonymously().catch(e=>loginView(L('Chưa bật đăng nhập ẩn danh (Anonymous) trong Firebase.|Anonymous sign-in is not enabled in Firebase.')+' '+e.code))}})}
 catch(e){loginView(typeof firebase=='undefined'?'Không tải được thư viện Firebase (kiểm tra mạng).':authMsg(e))}
 
 /* ---- giao diện / UI ---- */
@@ -288,11 +293,12 @@ function resetPCo(){const b=B(),f=$('#f');PLOGO=LG().co;$('#plg').src=PLOGO;['vi
 const CK=[['vi','Tên công ty (VI)|Company (VI)'],['en','Tên công ty (EN)|Company (EN)'],['addr','Địa chỉ|Address'],['phone','Điện thoại|Phone'],['email','Email|Email'],['form','Mã biểu mẫu|Form code'],['foot','Dòng chân trang|Footer line']];
 const pickSLogo=i=>{const f=i.files[0];i.value='';if(f)readLogo(f,480).then(u=>{SLOGO=u;SD=true;$('#slg').src=u},bad)};
 function reloadCfg(){SD=false;document.activeElement.blur();settingsView();toast(L('Đã tải lại cấu hình mới nhất đang có.|Loaded the latest available settings.'))}
-function settingsView(){const s=S(),nl=localCount();SLOGO=LG().co;
+function settingsView(){const s=S(),nl=localCount();SLOGO=LG().co;if(!local&&localStorage.getItem('hai_admin'))adminApp();
+ if(!AD&&!local){$('#main').innerHTML=`<h2>${L('Cấu hình|Settings')}</h2><div class="card"><div class="h">🔄 ${stamp()}</div><b>🔒 ${L('Nhập email và mật khẩu đồng bộ để chỉnh sửa|Enter the sync email and password to edit')}</b><form id="sf" onsubmit="unlockCfg(event)"><label>Email<input name="e" type="email" autocomplete="username" value="${esc(localStorage.getItem('hai_admin')||ADMIN_EMAIL)}" required></label><label>${L('Mật khẩu|Password')}<input name="p" type="password" autocomplete="current-password" required></label><div id="ue" style="color:var(--p)"></div><button class="p">${L('Mở khóa|Unlock')}</button></form></div>`;return}
  $('#main').innerHTML=`<h2>${L('Cấu hình|Settings')}</h2>
  <div class="card" style="margin-bottom:12px"><b>${L('Kết nối Firebase|Firebase connection')}</b><div class="h" style="margin-top:6px">Project: giao-nhan-mau · ${esc(location.protocol=='file:'?'file://':location.origin)}</div><div class="r" style="justify-content:flex-start"><button type="button" onclick="diag()">🛠 ${L('Kiểm tra kết nối|Check connection')}</button>${fs&&!local&&nl?`<button type="button" onclick="pushLocal()">${L('Đẩy dữ liệu offline lên Firebase|Upload offline data')} (${nl})</button>`:''}</div></div>
  <div class="card"><b>${L('Dùng chung mọi văn phòng (đồng bộ)|Shared by all offices (synced)')}</b><form id="sf" oninput="SD=true" onclick="if(event.target.closest('button[type=button]'))SD=true">
- <div class="h" style="margin:6px 0">🔄 ${stamp()}</div>
+ <div class="h" style="margin:6px 0">🔄 ${stamp()}</div>${AD?`<div class="h">🔓 ${esc(AD)} <button type="button" onclick="lockCfg()">${L('Khóa lại|Lock')}</button></div>`:''}
  <details open><summary><b>🏢 ${L('Công ty & logo mặc định cho dự án mới|Default company & logo for new projects')}</b></summary>
  <div class="g2">${CK.map(k=>`<label>${L(k[1])}<input name="s_${k[0]}" value="${esc(s.co[k[0]])}"></label>`).join('')}</div>
  <img id="slg" src="${SLOGO}" alt="" style="max-width:160px;max-height:80px;background:#fff;display:block"><input type="file" accept="image/*" onchange="pickSLogo(this)"></details>
@@ -302,7 +308,9 @@ function settingsView(){const s=S(),nl=localCount();SLOGO=LG().co;
  $('#sf').onsubmit=async e=>{e.preventDefault();const types=[...document.querySelectorAll('#tys .tr')].map(r=>{const v=r.querySelector('.tv').value.trim(),en=r.querySelector('.te').value.trim();return{n:v?(en?v+'|'+en:v):'',notes:r.querySelector('.tn2').value.split('\n').map(x=>x.trim()).filter(Boolean)}}).filter(t=>t.n);
   if(!types.length)return toast(L('Cần ít nhất 1 loại mẫu.|At least one sample type is required.'));
   const co=Object.fromEntries(CK.map(k=>[k[0],$('#sf').elements['s_'+k[0]].value.trim()]));
-  SD=false;document.activeElement.blur();await save('settings',{...CF(),id:'main',types,co,logo:SLOGO==HAI_LOGO?'':SLOGO,by:user.email},'Đã đồng bộ cấu hình.|Settings synced.')}}
+  SD=false;document.activeElement.blur();const o={...CF(),id:'main',types,co,logo:SLOGO==HAI_LOGO?'':SLOGO,by:AD||user.email,updated:Date.now()};
+  if(local)return save('settings',o,'Đã lưu cấu hình.|Settings saved.');
+  try{await A2.firestore().collection('settings').doc('main').set(JSON.parse(JSON.stringify(o)));toast(L('Đã đồng bộ cấu hình.|Settings synced.'))}catch(x){SD=true;toast(x.code=='permission-denied'?L('Email này chưa được phép sửa cấu hình (xem firestore.rules).|This email may not edit settings (see firestore.rules).'):x.message,9000)}}}
 function pushLocal(){let n=0;COLS.forEach(c=>JSON.parse(localStorage.getItem('hai_'+c)||'[]').forEach(o=>{if(!D[c].some(x=>x.id==o.id)){n++;fs.collection(c).doc(o.id).set(o).then(()=>ack()).catch(syErr)}}));toast(n?L(`Đang đẩy ${n} bản ghi offline lên Firebase...|Uploading ${n} offline record(s)...`):L('Không có dữ liệu offline cần đẩy.|No offline data to upload.'))}
 async function diag(){const out=[],show=()=>modal(`<h3>🛠 ${L('Kiểm tra kết nối|Connection check')}</h3>${out.map(([ok,t,hh])=>`<div style="margin:6px 0">${ok==null?'⏳':ok?'✔':'✖'} ${t}${hh?`<div class="h" style="margin:2px 0 0 22px">${hh}</div>`:''}</div>`).join('')}<div class="r"><button onclick="closeM()">${L('Đóng|Close')}</button></div>`),add=(ok,t,hh)=>{out.push([ok,t,hh]);show()},fp=location.protocol=='file:';
  add(!fp,L('Cách mở app|How the app is opened')+': '+esc(fp?'file://':location.origin),fp?'Đang mở trực tiếp từ file (file://): Firebase đăng nhập/đồng bộ không chạy được. Hãy mở qua http://localhost (python -m http.server 8080) hoặc đưa lên Firebase Hosting.':'');
