@@ -1,15 +1,27 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email == 'haihaigeo@gmail.com';
+    }
     match /projects/{id} {
-      allow read, write: if request.auth != null;
+      allow read, create: if request.auth != null;
+      allow delete: if isAdmin();
+      // Người khác chỉ được xác nhận đã nhận mẫu
+      allow update: if isAdmin() || (request.auth != null
+        && resource.data.status == 'Chờ phòng TN nhận|Awaiting lab'
+        && request.resource.data.status == 'Đã nhận|Received'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+          ['status','items','receivedAt','receivedBy','recvBy','labNote','updated']));
     }
     match /settings/{id} {
       allow read: if request.auth != null;
-      // Email được phép sửa cấu hình
-      allow write: if request.auth != null
-        && request.auth.token.firebase.sign_in_provider == 'password'
-        && request.auth.token.email in ['haihaigeo@gmail.com'];
+      allow write: if isAdmin();
+    }
+    match /settings/_ping {
+      allow read, write: if request.auth != null;
     }
   }
 }
