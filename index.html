@@ -32,7 +32,7 @@ label{display:block;margin-bottom:9px;font-size:12px;color:var(--m)}label input,
 #toast{position:fixed;bottom:16px;right:16px;background:var(--sb);color:#fff;padding:10px 14px;border-radius:6px;display:none;max-width:360px;z-index:9;white-space:pre-line;border-left:4px solid var(--p)}
 .lgn{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:12px}.lgn img{width:56px}
 @media(max-width:760px){body{flex-direction:column}aside{width:100%}nav{display:flex;flex-wrap:wrap}nav button{width:auto}.g2{grid-template-columns:1fr}.it{grid-template-columns:1fr 1fr}}
-#pr{display:none}
+#pr{display:none}#m:not(.ext) #cl{display:none}
 @media screen and (max-width:760px){
 input,select,textarea{font-size:16px!important}button{min-height:44px}
 main{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important;min-width:0;overflow-x:auto}
@@ -101,6 +101,7 @@ async function unlockCfg(e){e.preventDefault();const d=collect(e.target);try{awa
 function askPass(title,fn){modal(`<h3>🔒 ${esc(title)}</h3><form id="pf"><label>${L('Mật khẩu quản lý|Manager password')}<input name="p" type="password" autocomplete="current-password" required></label><div id="pe" style="color:var(--p)"></div><div class="r"><button type="button" onclick="closeM()">${L('Hủy|Cancel')}</button><button class="p">${L('Xác nhận xóa|Confirm delete')}</button></div></form>`);
  $('#pf').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('.p');if(!navigator.onLine)return $('#pe').textContent=L('Cần có mạng để xóa.|A network connection is needed to delete.');b.disabled=true;
   try{await fn(await adminDb(collect(e.target).p));closeM();toast(L('Đã xóa.|Deleted.'))}catch(x){$('#pe').textContent=x.code=='permission-denied'?L('Không có quyền xóa.|Not allowed to delete.'):authMsg(x);b.disabled=false}finally{if(A2)A2.auth().signOut()}}}
+const brName=p=>BR()[p.br||0].name;
 const stamp=()=>{const c=CF();return c.updated?L('Cấu hình cập nhật lúc|Settings updated')+': '+new Date(c.updated).toLocaleString('vi-VN')+(c.by?' · '+esc(c.by):''):L('Đang dùng cấu hình mặc định|Using default settings')};
 const coOf=p=>{const c=p.co||BR()[0].co;return{...c,vi:String(c.vi||'').replace('TỔNG HƠN','TỔNG HỢP')}},logoOf=p=>p.logo||BR()[p.br||0].logo;
 const tot=p=>(p.items||[]).reduce((a,i)=>a+(+i.q||0),0),issue=p=>(p.items||[]).some(i=>!i.ok);
@@ -196,7 +197,7 @@ let grp='',GR={};const OPEN=new Set();
 const pDate=p=>p.sent||(p.sentTs?new Date(p.sentTs).toISOString().slice(0,10):'');
 const gKey=p=>grp=='y'?pDate(p).slice(0,4)||'?':grp=='m'?pDate(p).slice(0,7)||'?':p.src||'int';
 const gName=k=>grp=='s'?L(SRC[k]||k):grp=='m'?k.split('-').reverse().join('/'):k;
-const trow1=p=>`<tr><td>${esc(p.code)}</td><td>${link(p)}</td><td>${esc(coOf(p).vi)}</td><td>${L(SRC[p.src])}</td><td>${esc(p.sent)}</td><td>${tot(p)}</td><td>${esc(p.carrier)}</td><td>${esc(p.receiver)}</td><td>${stag(p)}</td><td class="a">${p.status==AW?`<button class="p" onclick="confirmP('${p.id}')">${L('Xác nhận nhận|Confirm')}</button>`:''}<button onclick="printP('${p.id}')">📤 ${L('In|Print')}</button><button onclick="editP('${p.id}')">${L('Sửa|Edit')}</button><button onclick="rm('${p.id}')">${L('Xóa|Delete')}</button></td></tr>`;
+const trow1=p=>`<tr><td>${esc(p.code)}</td><td>${link(p)}</td><td>${esc(brName(p))}</td><td>${L(SRC[p.src])}${p.src=='ext'&&p.client?`<div class="h">${esc(p.client)}</div>`:''}</td><td>${esc(p.sent)}</td><td>${tot(p)}</td><td>${esc(p.carrier)}</td><td>${esc(p.receiver)}</td><td>${stag(p)}</td><td class="a">${p.status==AW?`<button class="p" onclick="confirmP('${p.id}')">${L('Xác nhận nhận|Confirm')}</button>`:''}<button onclick="printP('${p.id}')">📤 ${L('In|Print')}</button><button onclick="editP('${p.id}')">${L('Sửa|Edit')}</button><button onclick="rm('${p.id}')">${L('Xóa|Delete')}</button></td></tr>`;
 function rows(){const list=D.projects.filter(p=>!q||JSON.stringify(p).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>(b.sentTs||0)-(a.sentTs||0));
  if(!list.length)return `<tr><td colspan="10">${L('Chưa có dữ liệu.|No data yet.')}</td></tr>`;if(!grp)return list.map(trow1).join('');
  GR={};list.forEach(p=>(GR[gKey(p)]=GR[gKey(p)]||[]).push(p));
@@ -206,7 +207,7 @@ function dl(name,text,type){const a=document.createElement('a');a.href=URL.creat
 function arch(k,rm){const all=GR[k]||[],list=rm?all.filter(p=>p.status==RC):all;
  if(!list.length)return toast(L('Không có dự án đã nhận mẫu để xóa.|No received projects to delete.'));
  const cell=v=>{let t=String(v??'');if(/^[=+\-@]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'},n='HAI-luu-tru-'+String(k).replace(/[^\w-]+/g,'_');
- const tab=[['Mã','Dự án','Nguồn','Ngày gửi','Tổng mẫu','Chi tiết mẫu','Người vận chuyển','Người nhận','Nhận lúc','Ghi chú']].concat(list.map(p=>[p.code,p.name,L(SRC[p.src]),p.sent,tot(p),(p.items||[]).map(i=>L(i.t)+' x'+i.q).join('; '),p.carrier,p.receivedBy||p.receiver,p.receivedAt,p.note]));
+ const tab=[['Mã','Dự án','Chi nhánh','Đơn vị gửi mẫu','Nguồn','Ngày gửi','Tổng mẫu','Chi tiết mẫu','Người vận chuyển','Người nhận','Nhận lúc','Ghi chú']].concat(list.map(p=>[p.code,p.name,brName(p),p.client,L(SRC[p.src]),p.sent,tot(p),(p.items||[]).map(i=>L(i.t)+' x'+i.q).join('; '),p.carrier,p.receivedBy||p.receiver,p.receivedAt,p.note]));
  dl(n+'.json',JSON.stringify({projects:list}),'application/json');dl(n+'.csv','\ufeff'+tab.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv');
  if(rm)setTimeout(()=>{const m=L(`Đã tải ${n}.json và .csv chưa? Xóa ${list.length} dự án đã nhận mẫu (giữ ${all.length-list.length} dự án chưa nhận)|Are ${n}.json and .csv downloaded? Delete ${list.length} received project(s) (${all.length-list.length} pending kept)`);
  if(!local)return askPass(m,async db=>{for(const p of list)await db.collection('projects').doc(p.id).delete()});if(confirm(m))list.forEach(p=>del('projects',p.id))},800)}
@@ -214,7 +215,7 @@ function restoreArch(inp){const f=inp.files[0];inp.value='';if(!f)return;f.text(
  if(fs&&!local)a.forEach(o=>fs.collection('projects').doc(o.id).set(o).then(()=>ack()).catch(syErr));else{D.projects=D.projects.concat(a);persist('projects');render()}
  toast(L(`Đã nạp lại ${a.length} dự án.|Restored ${a.length} project(s).`))}).catch(()=>toast(L('File không hợp lệ.|Invalid file.')))}
 function projView(){$('#main').innerHTML=`<h2>${L('Dự án & giao nhận mẫu|Projects & sample handover')}</h2><div class="tb"><input placeholder="${L('Tìm kiếm...|Search...')}" value="${esc(q)}" oninput="q=this.value;$('#tb').innerHTML=rows()"><button class="p" onclick="projForm()">+ ${L('Thêm dự án & gửi mẫu|New project & send samples')}</button><button onclick="csv()">CSV</button><select onchange="grp=this.value;OPEN.clear();$('#tb').innerHTML=rows()" style="width:auto">${[['','Không gộp|No grouping'],['y','Gộp theo năm|By year'],['m','Gộp theo tháng|By month'],['s','Gộp theo nguồn|By source']].map(([v,t])=>`<option value="${v}"${v==grp?' selected':''}>${L(t)}</option>`).join('')}</select><label style="cursor:pointer">📂 ${L('Nạp file lưu trữ|Restore archive')}<input type="file" accept=".json" onchange="restoreArch(this)" hidden></label></div>
- <div class="w"><table><thead><tr>${['Mã|Code','Dự án|Project','Đơn vị|Entity','Nguồn|Source','Ngày gửi|Sent','Tổng mẫu|Samples','Người vận chuyển|Carrier','Người nhận|Receiver','Trạng thái|Status',''].map(h=>`<th>${L(h)}</th>`).join('')}</tr></thead><tbody id="tb">${rows()}</tbody></table></div>`}
+ <div class="w"><table><thead><tr>${['Mã|Code','Dự án|Project','Chi nhánh|Branch','Nguồn|Source','Ngày gửi|Sent','Tổng mẫu|Samples','Người vận chuyển|Carrier','Người nhận|Receiver','Trạng thái|Status',''].map(h=>`<th>${L(h)}</th>`).join('')}</tr></thead><tbody id="tb">${rows()}</tbody></table></div>`}
 const rm=id=>{if(!local)return askPass(L('Xóa dự án này?|Delete this project?'),db=>db.collection('projects').doc(id).delete());if(confirm(L('Xóa dự án này?|Delete this project?')))del('projects',id)};
 function modal(h,w){const m=$('#m');m.className='';m.innerHTML=`<div class="${w?'wide':''}">${h}</div>`;m.hidden=false}
 const closeM=()=>$('#m').hidden=true;
@@ -229,6 +230,7 @@ function projForm(p={}){PLOGO=p.id?logoOf(p):LG().co;const co=p.id?coOf(p):B(),b
  <label>${L('Tên dự án|Project name')}<input name="name" required value="${esc(p.name)}"></label>
  <div class="g2"><label>${L('Mã dự án (để trống = tự tạo)|Project code (blank = auto)')}<input name="code" value="${esc(p.code)}"></label><label>${L('Nguồn dự án|Project source')}<select name="src">${Object.entries(SRC).map(([k,v])=>`<option value="${k}"${(p.src||'int')==k?' selected':''}>${L(v)}</option>`).join('')}</select></label></div>
  <label>🏢 ${L('Chi nhánh (máy này sẽ nhớ)|Branch (remembered on this device)')}<select name="br" onchange="setBr(this.value)">${BR().map((b,i)=>`<option value="${i}"${i==br?' selected':''}>${esc(b.name)}</option>`).join('')}</select></label>
+ <div id="cl" class="g2"><label>${L('Tên đơn vị gửi mẫu|Sending organisation')}<input name="client" value="${esc(p.client)}"></label><label>${L('Địa chỉ đơn vị|Address')}<input name="claddr" value="${esc(p.claddr)}"></label><label>${L('Người liên hệ|Contact person')}<input name="clname" value="${esc(p.clname)}"></label><label>${L('Điện thoại / Email|Phone / Email')}<input name="clphone" value="${esc(p.clphone)}"></label></div>
  <details style="margin:4px 0 10px"><summary style="cursor:pointer"><b>🏢 ${L('Thông tin công ty & logo của dự án này|Company info & logo for this project')}</b></summary>
  <div class="h" style="margin:6px 0">${L('Mặc định là thông tin công ty H.A.I; sửa theo văn phòng phụ trách dự án (hiện trên biên bản in).|Defaults to H.A.I company details; edit for the office in charge of this project (shown on the printed record).')}</div>
  <div class="g2"><label>${L('Tên công ty (VI)|Company (VI)')}<input name="co_vi" value="${esc(co.vi)}"></label><label>${L('Tên công ty (EN)|Company (EN)')}<input name="co_en" value="${esc(co.en)}"></label>
@@ -248,7 +250,7 @@ function projForm(p={}){PLOGO=p.id?logoOf(p):LG().co;const co=p.id?coOf(p):B(),b
   if(!items.length)return toast(L('Nhập ít nhất 1 loại mẫu có số lượng > 0.|Enter at least one sample type with quantity > 0.'));
   if(items.some(i=>i.ns=='__o'&&!i.n))return toast(L('Mục “Khác” cần nhập ghi chú.|“Other” needs a note.'));
   items.forEach(i=>{if(i.ns!='__o')i.n=i.ns;delete i.ns});
-  const o={...p,br:+d.br,name:d.name.trim(),src:d.src,items,carrier:d.carrier.trim(),cphone:d.cphone.trim(),receiver:d.receiver.trim(),sent:d.sent,note:d.note.trim(),co:{vi:d.co_vi.trim()||B().vi,en:d.co_en.trim(),addr:d.co_addr.trim(),phone:d.co_phone.trim(),email:d.co_email.trim(),form:d.co_form.trim(),foot:d.co_foot.trim()},logo:PLOGO==BR()[+d.br].logo?'':PLOGO,...(rc?{edited:nowL()}:{status:AW,sentTs:Date.now(),sentBy:user.email})};
+  const o={...p,br:+d.br,...Object.fromEntries(['client','claddr','clname','clphone'].map(k=>[k,d.src=='ext'?d[k].trim():''])),name:d.name.trim(),src:d.src,items,carrier:d.carrier.trim(),cphone:d.cphone.trim(),receiver:d.receiver.trim(),sent:d.sent,note:d.note.trim(),co:{vi:d.co_vi.trim()||B().vi,en:d.co_en.trim(),addr:d.co_addr.trim(),phone:d.co_phone.trim(),email:d.co_email.trim(),form:d.co_form.trim(),foot:d.co_foot.trim()},logo:PLOGO==BR()[+d.br].logo?'':PLOGO,...(rc?{edited:nowL()}:{status:AW,sentTs:Date.now(),sentBy:user.email})};
   o.code=d.code.trim()||p.code||nextNo(D.projects,'code',`DA-${new Date().getFullYear()}-`);
   await save('projects',o,rc?'Đã cập nhật dự án.|Project updated.':'Đã gửi hệ thống, phòng thí nghiệm sẽ nhận được thông báo.|Sent to the system; the lab will be notified.');closeM();view='projects';render()}}
 const editP=id=>projForm(D.projects.find(x=>x.id==id));
@@ -260,6 +262,7 @@ function slip(p){const c=coOf(p),g={co:logoOf(p)},x=p.src=='ext',rc=p.status==RC
  return `<div class="sl"><table class="hd"><tr><td class="lgc"><img src="${g.co}" alt=""></td><td class="cn"><b>${esc(c.vi)}</b><br>${esc(c.en)}${c.addr?'<br>'+esc(c.addr):''}${ct?'<br>'+ct:''}</td><td class="fm">${c.form?`${esc(L('Mã biểu mẫu|Form code'))}: <b>${esc(c.form)}</b><br>`:''}${esc(L('Số|No.'))}: <b>${esc(p.code)}</b></td></tr></table>
  <h1>${PL('Biên bản giao nhận mẫu|Sample handover record')}</h1>
  <table class="inf"><tr><th>${PL('Dự án|Project')}</th><td colspan="3"><b>${esc(p.name)}</b></td></tr>
+ ${x?`<tr><th>${PL('Đơn vị gửi mẫu|Sending organisation')}</th><td colspan="3"><b>${esc(p.client)}</b>${[p.claddr,p.clname,p.clphone].filter(Boolean).map(v=>'<br>'+esc(v)).join('')}</td></tr>`:''}
  <tr><th>${PL('Mã dự án|Project code')}</th><td>${esc(p.code)}</td><th>${PL('Ngày gửi mẫu|Sending date')}</th><td>${fd(p.sent)}</td></tr>
  <tr><th>${PL('Nguồn dự án|Source')}</th><td>${PL(SRC[p.src])}</td><th>${PL('Tổng số mẫu|Total samples')}</th><td><b>${T}</b></td></tr>
  <tr><th>${PL('Người vận chuyển|Carrier')}</th><td>${esc(p.carrier)}${p.cphone?' · '+esc(p.cphone):''}</td><th>${PL('Người nhận (phòng TN)|Receiver (lab)')}</th><td>${esc(p.receiver)}</td></tr></table>
@@ -281,7 +284,7 @@ async function printP(id){const p=D.projects.find(o=>o.id==id);if(!window.html2c
  catch(e){toast(L('Không tạo được file: |Could not create file: ')+e.message,8000)}finally{d.remove()}}
 function shareF(i){navigator.share({files:[OUT[i].f]}).catch(()=>{})}
 function viewP(id){const p=D.projects.find(o=>o.id==id),x=p.src=='ext';
- modal(`<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><span class="cl2" style="margin:0;padding:3px"><img style="max-height:42px" src="${logoOf(p)}" alt=""></span><b>${esc(coOf(p).vi)}</b></div><h3>${esc(p.name)}</h3><div class="h">${esc(p.code)} · ${L(SRC[p.src])} · ${stag(p)}</div><div class="g2"><div>${L('Ngày gửi|Sent')}: <b>${esc(p.sent)}</b></div><div>${L('Tổng mẫu|Total')}: <b>${tot(p)}</b></div><div>${L('Người vận chuyển|Carrier')}: <b>${esc(p.carrier)} ${esc(p.cphone)}</b></div><div>${L('Người nhận|Receiver')}: <b>${esc(p.receiver)}</b></div></div>
+ modal(`<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><span class="cl2" style="margin:0;padding:3px"><img style="max-height:42px" src="${logoOf(p)}" alt=""></span><b>${esc(coOf(p).vi)}</b></div><h3>${esc(p.name)}</h3><div class="h">${esc(p.code)} · ${L(SRC[p.src])} · ${esc(brName(p))} · ${stag(p)}</div>${x&&p.client?`<div>${L('Đơn vị gửi mẫu|Sending organisation')}: <b>${esc(p.client)}</b> ${esc([p.claddr,p.clname,p.clphone].filter(Boolean).join(' · '))}</div>`:''}<div class="g2"><div>${L('Ngày gửi|Sent')}: <b>${esc(p.sent)}</b></div><div>${L('Tổng mẫu|Total')}: <b>${tot(p)}</b></div><div>${L('Người vận chuyển|Carrier')}: <b>${esc(p.carrier)} ${esc(p.cphone)}</b></div><div>${L('Người nhận|Receiver')}: <b>${esc(p.receiver)}</b></div></div>
  <div class="w" style="margin:10px 0"><table style="min-width:0"><tr><th>${L('Loại mẫu|Type')}</th><th>${L('Ghi chú|Note')}</th><th>${L('SL|Qty')}</th>${x?`<th>${L('Thí nghiệm|Tests')}</th>`:''}<th>${L('Phòng TN|Lab')}</th></tr>${p.items.map(i=>`<tr><td>${L(i.t)}</td><td>${esc(L(i.n))}</td><td>${i.q}</td>${x?`<td>${esc(i.tn)}</td>`:''}<td>${p.status==RC?(i.ok?'✔ OK ':'⚠ ')+esc(i.ln):'—'}</td></tr>`).join('')}</table></div>
  ${p.note?`<p>${esc(p.note)}</p>`:''}${p.status==RC?`<div class="h">${L('Nhận lúc|Received at')} ${esc(p.receivedAt)} · ${esc(p.receivedBy)}${p.labNote?' · '+esc(p.labNote):''}</div>`:''}<div class="r"><button onclick="closeM()">${L('Đóng|Close')}</button><button onclick="printP('${p.id}')">📤 ${L('Xuất PDF / ảnh|Export PDF / image')}</button><button class="p" onclick="closeM();editP('${p.id}')">${L('Sửa|Edit')}</button></div>`,1)}
 function confirmP(id){const p=D.projects.find(o=>o.id==id),x=p.src=='ext';
@@ -294,8 +297,8 @@ async function doConfirm(id){const p=D.projects.find(o=>o.id==id),cb=[...documen
  if(bad.length)return toast(L('Mỗi dòng cần tích OK hoặc ghi chú|Each row needs OK or a note')+': '+bad.map(i=>L(i.t)).join(', '));
  await save('projects',{...p,items,status:RC,receivedAt:nowL(),receivedBy:$('#rb').value.trim()||user.email,recvBy:user.email,labNote:$('#rn').value.trim()},'Đã xác nhận nhận mẫu.|Receipt confirmed.');closeM()}
 function dl(name,txt,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;a.click()}
-function csv(){const r=[['Mã DA','Dự án','Nguồn','Ngày gửi','Loại mẫu','Ghi chú','SL','Thí nghiệm','Vận chuyển','Người nhận','Trạng thái','OK','Ghi chú PTN']];
- D.projects.forEach(p=>p.items.forEach(i=>r.push([p.code,p.name,L(SRC[p.src]),p.sent,L(i.t),L(i.n),i.q,i.tn||'',p.carrier,p.receiver,L(p.status),i.ok?'OK':'',i.ln||''])));
+function csv(){const r=[['Mã DA','Dự án','Chi nhánh','Đơn vị gửi mẫu','Nguồn','Ngày gửi','Loại mẫu','Ghi chú','SL','Thí nghiệm','Vận chuyển','Người nhận','Trạng thái','OK','Ghi chú PTN']];
+ D.projects.forEach(p=>p.items.forEach(i=>r.push([p.code,p.name,brName(p),p.client,L(SRC[p.src]),p.sent,L(i.t),L(i.n),i.q,i.tn||'',p.carrier,p.receiver,L(p.status),i.ok?'OK':'',i.ln||''])));
  dl('projects.csv','\ufeff'+r.map(x=>x.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv')}
 const backup=()=>dl('hai-backup.json',JSON.stringify(D,null,1),'application/json');
 const trow=t=>`<div class="tr"><div class="g2"><input class="tv" placeholder="${L('Tên loại mẫu (Tiếng Việt)|Type name (Vietnamese)')}" value="${esc((t.n||'').split('|')[0])}"><input class="te" placeholder="${L('Tên loại mẫu (English)|Type name (English)')}" value="${esc((t.n||'').split('|')[1]||'')}"></div><textarea class="tn2" rows="3" placeholder="Mỗi dòng một ghi chú, dạng: Tiếng Việt|English">${esc((t.notes||[]).join('\n'))}</textarea><button type="button" onclick="this.parentNode.remove()" style="margin-top:6px">× ${L('Xóa loại này|Remove this type')}</button></div>`;
