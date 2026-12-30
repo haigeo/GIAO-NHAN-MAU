@@ -56,7 +56,7 @@ nav button{flex:1;font-size:12px;text-align:center;justify-content:center}
 .sl .smp tbody tr{page-break-inside:avoid}.sl .smp tbody td{height:9mm}
 .sl .nt{margin-top:3mm;border:.6pt solid #000;padding:2mm 2.5mm;min-height:16mm}.sl .dl{border-bottom:.6pt dotted #000;height:6mm}
 .sl .cf{margin:3mm 0;font-size:10.5pt}
-.sl .sg{table-layout:fixed;page-break-inside:avoid}.sl .sg td{border:0;text-align:center;padding:0 1mm}.sl .sg .sp{height:20mm}.sl .sg .nm{height:7mm;margin-top:1mm}.sl .sg .dt{font-size:9.5pt;margin-top:2mm}
+.sl .sg{table-layout:fixed;page-break-inside:avoid}.sl .sg td{border:0;text-align:center;padding:0 1mm}.sl .sg .sp{height:20mm}.sl .sg .sp img{display:block;margin:0 auto;max-width:90%;max-height:20mm}.sl .sg .nm{height:7mm;margin-top:1mm}.sl .sg .dt{font-size:9.5pt;margin-top:2mm}
 .sl .ft{margin-top:6mm;border-top:.6pt solid #000;padding-top:2mm;font-size:9pt;text-align:center;color:#333}
 @media print{body{display:block;background:#fff}body>*:not(#pr){display:none!important}#pr{display:block}@page{size:A4;margin:12mm 14mm}}
 </style></head><body>
@@ -200,7 +200,7 @@ let grp='',GR={};const OPEN=new Set();
 const pDate=p=>p.sent||(p.sentTs?new Date(p.sentTs).toISOString().slice(0,10):'');
 const gKey=p=>grp=='y'?pDate(p).slice(0,4)||'?':grp=='m'?pDate(p).slice(0,7)||'?':p.src||'int';
 const gName=k=>grp=='s'?L(SRC[k]||k):grp=='m'?k.split('-').reverse().join('/'):k;
-const trow1=p=>`<tr><td>${esc(p.code)}</td><td>${link(p)}</td><td>${esc(brName(p))}</td><td>${L(SRC[p.src])}${p.src=='ext'&&p.client?`<div class="h">${esc(p.client)}</div>`:''}</td><td>${esc(p.sent)}</td><td>${tot(p)}</td><td>${esc(p.carrier)}</td><td>${esc(p.receiver)}</td><td>${stag(p)}</td><td class="a">${p.status==AW?`<button class="p" onclick="confirmP('${p.id}')">${L('Xác nhận nhận|Confirm')}</button>`:''}<button onclick="printP('${p.id}')">📤 ${L('In|Print')}</button><button onclick="editP('${p.id}')">${L('Sửa|Edit')}</button><button onclick="rm('${p.id}')">${L('Xóa|Delete')}</button></td></tr>`;
+const trow1=p=>`<tr><td>${esc(p.code)}</td><td>${link(p)}</td><td>${esc(brName(p))}</td><td>${L(SRC[p.src])}${p.src=='ext'&&p.client?`<div class="h">${esc(p.client)}</div>`:''}</td><td>${esc(p.sent)}</td><td>${tot(p)}</td><td>${esc(p.carrier)}</td><td>${esc(p.receiver)}</td><td>${stag(p)}</td><td class="a">${p.status==AW?`<button class="p" onclick="confirmP('${p.id}')">${L('Xác nhận nhận|Confirm')}</button>`:''}<button onclick="signP('${p.id}')">✍ ${L('Chữ ký|Sign')}</button><button onclick="printP('${p.id}')">📤 ${L('In|Print')}</button><button onclick="editP('${p.id}')">${L('Sửa|Edit')}</button><button onclick="rm('${p.id}')">${L('Xóa|Delete')}</button></td></tr>`;
 function rows(){const list=D.projects.filter(p=>!q||JSON.stringify(p).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>(b.sentTs||0)-(a.sentTs||0));
  if(!list.length)return `<tr><td colspan="10">${L('Chưa có dữ liệu.|No data yet.')}</td></tr>`;if(!grp)return list.map(trow1).join('');
  GR={};list.forEach(p=>(GR[gKey(p)]=GR[gKey(p)]||[]).push(p));
@@ -259,8 +259,40 @@ function projForm(p={}){PLOGO=p.id?logoOf(p):LG().co;const co=p.id?coOf(p):B(),b
 const editP=id=>projForm(D.projects.find(x=>x.id==id));
 const fd=d=>d?String(d).split('-').reverse().join('/'):'',fdt=d=>d?fd(d.slice(0,10))+' '+d.slice(11,16):'';
 const PL=s=>{const[a,b]=String(s??'').split('|');return mode=='vi'?esc(a):mode=='en'?esc(b||a):(b?`${esc(a)}<br><i>${esc(b)}</i>`:esc(a))};
+/* chữ ký / signatures */
+const SIGR=p=>(p.src=='ext'?[['cus','Đại diện khách hàng xác nhận|Customer representative','']]:[]).concat([['eng','Kỹ sư giao mẫu|Field engineer',''],['car','Người vận chuyển|Carrier',p.carrier],['lab','Phòng thí nghiệm nhận mẫu|Laboratory receiver',p.status==RC?p.receivedBy:p.receiver]]);
+const skey=(p,r,n)=>r+'|'+String(r=='eng'?p.br||0:r=='cus'?p.client||'':n||'').trim().toLowerCase();
+function sigOf(p,r,n){const k=skey(p,r,n),own=(p.sig||{})[r];if(own&&own.k==k)return own;
+ let best;/* khách hàng không tự điền; phòng TN chỉ tự điền khi đã nhận mẫu */
+ if(r!='cus'&&(r!='lab'||p.status==RC))D.projects.forEach(q=>{const g=(q.sig||{})[r];if(g&&g.d&&g.k==k&&(!best||g.t>best.t))best=g});
+ return best?{...best,def:true}:{d:'',n:''}}
+function signP(id){const p=D.projects.find(o=>o.id==id);
+ modal(`<h3>✍ ${L('Chữ ký các bên|Signatures')}</h3><div class="h">${L('Chữ ký mới sẽ là mặc định cho đúng người đó (kỹ sư: theo chi nhánh). Khách hàng ký riêng từng biên bản.|A new signature becomes the default for that person (engineer: per branch). Customers sign each record.')}</div>
+ ${SIGR(p).map(([r,t,n])=>{const g=sigOf(p,r,n),fixed=r=='car'||r=='lab';return `<div style="border-top:1px solid #ccc;padding:10px 0"><b>${L(t)}</b>
+ <input id="sn_${r}" placeholder="${L('Họ tên|Full name')}" value="${esc(n||g.n)}"${fixed?' readonly':` onchange="setSig('${id}','${r}')"`}>
+ <div style="height:80px;background:#fff;color:#666;border:1px dashed #999;display:flex;align-items:center;justify-content:center;margin:6px 0">${g.d?`<img src="${g.d}" alt="" style="max-width:100%;max-height:76px">`:L('Để trống để ký tay trên giấy|Blank for pen signature')}</div>${g.def?`<div class="h">${L('Đang dùng chữ ký mặc định|Using the default signature')}</div>`:''}
+ <div class="r" style="justify-content:flex-start;flex-wrap:wrap"><button type="button" class="p" onclick="padS('${id}','${r}')">✍ ${L('Ký trên màn hình|Sign on screen')}</button><button type="button" onclick="this.nextElementSibling.click()">🖼 ${L('Chọn ảnh|Choose image')}</button><input type="file" accept="image/*" hidden onchange="pickSig(this,'${id}','${r}')"><button type="button" onclick="setSig('${id}','${r}','')">${L('Để trống|Leave blank')}</button>${(p.sig||{})[r]?`<button type="button" onclick="setSig('${id}','${r}',null)">${L('Về mặc định|Use default')}</button>`:''}</div></div>`}).join('')}
+ <div class="r"><button onclick="viewP('${id}')">${L('Xong|Done')}</button></div>`)}
+async function setSig(id,r,d,name){const p=D.projects.find(o=>o.id==id),n=SIGR(p).find(x=>x[0]==r)[2],g=sigOf(p,r,n),nm=name??$('#sn_'+r).value.trim(),sig={...p.sig};
+ if(d===null)delete sig[r];else sig[r]={d:d===undefined?g.d:d,n:nm,k:skey(p,r,n),t:Date.now()};
+ p.sig=sig;await save('projects',{...p},'Đã lưu chữ ký.|Signature saved.');signP(id)}
+/* xóa nền trắng, cắt sát nét ký */
+function trimSig(src){const w=src.width,h=src.height,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(src,0,0);
+ const im=x.getImageData(0,0,w,h),a=im.data;let l=w,t=h,rt=-1,b=-1;
+ for(let i=0;i<a.length;i+=4){if(a[i+3]<20||.3*a[i]+.59*a[i+1]+.11*a[i+2]>165){a[i+3]=0;continue}const X=i/4%w,Y=i/4/w|0;l=Math.min(l,X);rt=Math.max(rt,X);t=Math.min(t,Y);b=Math.max(b,Y)}
+ if(rt<0)return '';x.putImageData(im,0,0);const cw=rt-l+1,ch=b-t+1,k=Math.min(1,360/cw,180/ch),o=document.createElement('canvas');
+ o.width=Math.max(1,cw*k|0);o.height=Math.max(1,ch*k|0);o.getContext('2d').drawImage(c,l,t,cw,ch,0,0,o.width,o.height);return o.toDataURL('image/png')}
+function pickSig(inp,id,r){const f=inp.files[0];inp.value='';if(f)readLogo(f,900).then(u=>{const im=new Image();im.onload=()=>{const d=trimSig(im);d?setSig(id,r,d):toast(L('Không thấy nét ký trong ảnh.|No signature found in the image.'))};im.src=u},bad)}
+function padS(id,r){const name=$('#sn_'+r).value.trim();
+ modal(`<h3>${L('Ký vào khung|Sign in the box')}</h3><div class="h">${esc(name)}</div><canvas id="pad" width="600" height="300" style="width:100%;background:#fff;border:2px dashed #888;touch-action:none;display:block"></canvas><div class="r"><button type="button" id="pc">${L('Ký lại|Clear')}</button><button type="button" onclick="signP('${id}')">${L('Hủy|Cancel')}</button><button type="button" class="p" id="ps">${L('Lưu chữ ký|Save signature')}</button></div>`);
+ const c=$('#pad'),x=c.getContext('2d');let on=false;x.lineWidth=4;x.lineCap=x.lineJoin='round';x.strokeStyle='#0b2a6f';
+ const at=e=>{const b=c.getBoundingClientRect();return[(e.clientX-b.left)*c.width/b.width,(e.clientY-b.top)*c.height/b.height]};
+ c.onpointerdown=e=>{on=true;c.setPointerCapture(e.pointerId);const q=at(e);x.beginPath();x.moveTo(...q);x.lineTo(q[0]+.1,q[1]);x.stroke()};
+ c.onpointermove=e=>{if(on){x.lineTo(...at(e));x.stroke()}};c.onpointerup=c.onpointercancel=()=>on=false;
+ $('#pc').onclick=()=>x.clearRect(0,0,c.width,c.height);
+ $('#ps').onclick=()=>{const d=trimSig(c);d?setSig(id,r,d,name):toast(L('Chưa có nét ký.|Nothing signed yet.'))}}
 function slip(p){const c=coOf(p),g={co:logoOf(p)},x=p.src=='ext',rc=p.status==RC,T=tot(p),
- sg=(x?[['Đại diện khách hàng xác nhận|Customer representative','']]:[]).concat([['Kỹ sư giao mẫu|Field engineer',''],['Người vận chuyển|Carrier',p.carrier],['Phòng thí nghiệm nhận mẫu|Laboratory receiver',rc?p.receivedBy:p.receiver]]),
+ sg=SIGR(p).map(([r,t,n])=>{const g=sigOf(p,r,n);return[t,n||g.n,g.d]}),
  ct=[c.phone&&'Tel: '+esc(c.phone),c.email&&'Email: '+esc(c.email)].filter(Boolean).join(' · ');
  return `<div class="sl"><table class="hd"><tr><td class="lgc"><img src="${g.co}" alt=""></td><td class="cn"><b>${esc(c.vi)}</b>${c.en?`<div class="en">${esc(c.en)}</div>`:''}${c.addr?`<div>${esc(c.addr)}</div>`:''}${ct?`<div>${ct}</div>`:''}</td></tr></table>
  <div class="no">${c.form?`<span>${esc(L('Mã biểu mẫu|Form code'))}: <b>${esc(c.form)}</b></span>`:''}<span>${esc(L('Số|No.'))}: <b>${esc(p.code)}</b></span></div>
@@ -275,7 +307,7 @@ function slip(p){const c=coOf(p),g={co:logoOf(p)},x=p.src=='ext',rc=p.status==RC
  <tr><td colspan="3" class="rt"><b>${PL('Tổng cộng|Total')}</b></td><td class="ce"><b>${T}</b></td><td colspan="${x?2:1}"></td></tr></tbody></table>
  <div class="nt"><b>${PL('Ghi chú|Notes')}</b> ${esc([p.note,rc&&p.labNote].filter(Boolean).join(' · '))}${rc?`<br>${PL('Phòng TN nhận lúc|Lab received at')}: ${fdt(p.receivedAt)} · ${esc(p.receivedBy)}`:''}${p.note||p.labNote?'':'<div class="dl"></div><div class="dl"></div>'}</div>
  <p class="cf">${PL('Các bên đã đối chiếu số lượng, chủng loại và tình trạng mẫu như trên và thống nhất bàn giao.|The parties have checked the quantity, type and condition of the samples above and agree to the handover.')}</p>
- <table class="sg"><tr>${sg.map(([t,n])=>`<td><b>${PL(t)}</b><br><i>${PL('(Ký, ghi rõ họ tên)|(Sign and print name)')}</i><div class="sp"></div><div class="nm">${n?`<b>${esc(n)}</b>`:''}</div><div class="dt">${PL('Ngày|Date')}: ....../....../........</div></td>`).join('')}</tr></table>
+ <table class="sg"><tr>${sg.map(([t,n,d])=>`<td><b>${PL(t)}</b><br><i>${PL('(Ký, ghi rõ họ tên)|(Sign and print name)')}</i><div class="sp">${d?`<img src="${d}" alt="">`:''}</div><div class="nm">${n?`<b>${esc(n)}</b>`:''}</div><div class="dt">${PL('Ngày|Date')}: ....../....../........</div></td>`).join('')}</tr></table>
  <div class="ft">${esc(c.vi)}${c.foot?' · '+esc(c.foot):''}</div></div>`}
 let OUT=[];
 async function printP(id){const p=D.projects.find(o=>o.id==id);if(!window.html2canvas||!window.jspdf)return toast(L('Chưa tải được thư viện xuất file, hãy kiểm tra mạng.|Export library not loaded, check your network.'));
@@ -291,7 +323,7 @@ function shareF(i){navigator.share({files:[OUT[i].f]}).catch(()=>{})}
 function viewP(id){const p=D.projects.find(o=>o.id==id),x=p.src=='ext';
  modal(`<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><span class="cl2" style="margin:0;padding:3px"><img style="max-height:42px" src="${logoOf(p)}" alt=""></span><b>${esc(coOf(p).vi)}</b></div><h3>${esc(p.name)}</h3><div class="h">${esc(p.code)} · ${L(SRC[p.src])} · ${esc(brName(p))} · ${stag(p)}</div>${x&&p.client?`<div>${L('Đơn vị gửi mẫu|Sending organisation')}: <b>${esc(p.client)}</b> ${esc([p.claddr,p.clname,p.clphone].filter(Boolean).join(' · '))}</div>`:''}<div class="g2"><div>${L('Ngày gửi|Sent')}: <b>${esc(p.sent)}</b></div><div>${L('Tổng mẫu|Total')}: <b>${tot(p)}</b></div><div>${L('Người vận chuyển|Carrier')}: <b>${esc(p.carrier)} ${esc(p.cphone)}</b></div><div>${L('Người nhận|Receiver')}: <b>${esc(p.receiver)}</b></div></div>
  <div class="w" style="margin:10px 0"><table style="min-width:0"><tr><th>${L('Loại mẫu|Type')}</th><th>${L('Ghi chú|Note')}</th><th>${L('SL|Qty')}</th>${x?`<th>${L('Thí nghiệm|Tests')}</th>`:''}<th>${L('Phòng TN|Lab')}</th></tr>${p.items.map(i=>`<tr><td>${L(i.t)}</td><td>${esc(L(i.n))}</td><td>${i.q}</td>${x?`<td>${esc(i.tn)}</td>`:''}<td>${p.status==RC?(i.ok?'✔ OK ':'⚠ ')+esc(i.ln):'—'}</td></tr>`).join('')}</table></div>
- ${p.note?`<p>${esc(p.note)}</p>`:''}${p.status==RC?`<div class="h">${L('Nhận lúc|Received at')} ${esc(p.receivedAt)} · ${esc(p.receivedBy)}${p.labNote?' · '+esc(p.labNote):''}</div>`:''}<div class="r"><button onclick="closeM()">${L('Đóng|Close')}</button><button onclick="printP('${p.id}')">📤 ${L('Xuất PDF / ảnh|Export PDF / image')}</button><button class="p" onclick="closeM();editP('${p.id}')">${L('Sửa|Edit')}</button></div>`,1)}
+ ${p.note?`<p>${esc(p.note)}</p>`:''}${p.status==RC?`<div class="h">${L('Nhận lúc|Received at')} ${esc(p.receivedAt)} · ${esc(p.receivedBy)}${p.labNote?' · '+esc(p.labNote):''}</div>`:''}<div class="r"><button onclick="closeM()">${L('Đóng|Close')}</button><button onclick="signP('${p.id}')">✍ ${L('Chữ ký|Signatures')}</button><button onclick="printP('${p.id}')">📤 ${L('Xuất PDF / ảnh|Export PDF / image')}</button><button class="p" onclick="closeM();editP('${p.id}')">${L('Sửa|Edit')}</button></div>`,1)}
 function confirmP(id){const p=D.projects.find(o=>o.id==id),x=p.src=='ext';
  modal(`<h3>${L('Phòng thí nghiệm kiểm tra & nhận mẫu|Lab check & receipt')}</h3><div class="h">${esc(p.name)} · ${tot(p)} ${L('mẫu|samples')} · ${L('Vận chuyển|Carrier')}: ${esc(p.carrier)} ${esc(p.cphone)} · ${L('Ngày gửi|Sent')}: ${esc(p.sent)}</div><div class="h">${L('Đối chiếu mẫu thực tế: tích OK, hoặc ghi chú nếu có vấn đề.|Check the physical samples: tick OK, or write a note if there is a problem.')}</div>
  <div class="w"><table style="min-width:0"><tr><th>OK</th><th>${L('Loại mẫu|Type')}</th><th>${L('Ghi chú|Note')}</th><th>${L('SL|Qty')}</th>${x?`<th>${L('Thí nghiệm|Tests')}</th>`:''}<th>${L('Ghi chú phòng TN|Lab note')}</th></tr>${p.items.map(i=>`<tr><td><input type="checkbox" class="cb" style="width:auto" ${i.ok?'checked':''}></td><td>${L(i.t)}</td><td>${esc(L(i.n))}</td><td>${i.q}</td>${x?`<td>${esc(i.tn)}</td>`:''}<td><input class="ln" style="min-width:150px" value="${esc(i.ln)}"></td></tr>`).join('')}</table></div>
